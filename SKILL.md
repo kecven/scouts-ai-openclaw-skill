@@ -2,7 +2,7 @@
 name: scouts-ai-search
 description: Search the public web via the SCOUTS-AI `/api/search` HTTP endpoint when the user needs fresh internet context, citations, or fact verification. Use the `exec` tool to call `curl` against `https://scouts-ai.com/api/search`. No API key required.
 homepage: https://scouts-ai.com
-version: 0.1.0
+version: 0.1.1
 metadata: {"openclaw":{"emoji":"\ud83d\udd0d","homepage":"https://scouts-ai.com","requires":{"bins":["curl"]}}}
 ---
 

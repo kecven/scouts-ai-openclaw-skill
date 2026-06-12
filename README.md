@@ -22,10 +22,13 @@ Start a new session so the agent sees the refreshed skill list:
 /new
 ```
 
-## Install (ClawHub, once published)
+## Install (ClawHub, published)
+
+Published slug: `scouts-ai-skill` (owner `kecven`).
+Page: https://clawhub.ai/kecven/scouts-ai-skill
 
 ```bash
-openclaw skills install scouts-ai-search
+openclaw skills install scouts-ai-skill
 ```
 
 ## What the agent does
@@ -79,10 +82,10 @@ external network calls.
 ```bash
 clawhub login
 clawhub skill publish ./scouts-ai-openclaw-skill \
-  --slug scouts-ai-search \
+  --slug scouts-ai-skill \
   --name "SCOUTS-AI Search" \
   --version 0.1.0 \
-  --owner <your-clawhub-handle>
+  --owner kecven
 ```
 
 For a catalog repo, prefer `clawhub sync --dry-run --owner <owner>` first,
