@@ -1,0 +1,10 @@
+.clawhub
+.clawdhub
+.clawhub/origin.json
+.clawdhub/origin.json
+README.md
+LICENSE
+scripts/
+.git
+.gitignore
+.DS_Store
