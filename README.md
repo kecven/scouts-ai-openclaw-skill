@@ -4,7 +4,8 @@ Standalone OpenClaw skill that teaches an agent to search the public web
 through the public [SCOUTS-AI](https://scouts-ai.com/) `/api/search` HTTP
 endpoint via `curl`. No API key, no plugin, no runtime.
 
-The skill is a single `SKILL.md` plus this README. It follows the
+The skill is a single `SKILL.md` plus this README, a vendored `LICENSE`, and
+a `scripts/` folder (offline validation + smoke test). It follows the
 [AgentSkills](https://agentskills.io) spec used by OpenClaw (and other
 agents) and the [ClawHub skill format](https://docs.openclaw.ai/clawhub/skill-format).
 
@@ -57,16 +58,21 @@ bash scripts/validate.sh
 
 Checks SKILL.md frontmatter, that every bash block using the API captures
 `-w '%{http_code}'` and uses `mktemp -d`, and that LICENSE/README are
-MIT-0 aligned. No network calls.
+MIT-0 aligned. The script also runs `scripts/smoke.sh`, which boots a
+local `python3 -m http.server` on a free port to exercise the curl
+pattern (headers, body, status, `mktemp -d` cleanup) end-to-end. No
+external network calls.
 
 ## Files
 
-| File              | Purpose                                                         |
-| ----------------- | --------------------------------------------------------------- |
-| `SKILL.md`        | Required frontmatter + agent instructions.                      |
-| `README.md`       | This file — install, usage, publishing notes.                   |
-| `.clawhubignore`  | Excludes the README and dotfiles from `clawhub skill publish`.  |
-| `scripts/validate.sh` | Local sanity check: frontmatter, curl patterns, license.    |
+| File                  | Purpose                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| `SKILL.md`            | Required frontmatter + agent instructions.                      |
+| `README.md`           | This file — install, usage, publishing notes.                   |
+| `LICENSE`             | MIT-0 notice (informational; ClawHub publishes under MIT-0).   |
+| `.clawhubignore`      | Excludes the README, scripts, and dotfiles from `clawhub skill publish`. |
+| `scripts/validate.sh` | Local sanity check: frontmatter, curl patterns, license.        |
+| `scripts/smoke.sh`    | Local smoke test of the curl pattern against an offline server. |
 
 ## Publish to ClawHub
 

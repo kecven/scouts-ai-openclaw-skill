@@ -40,11 +40,21 @@ GET https://scouts-ai.com/api/search
 
 Query parameters:
 
-| Name    | Required | Default | Description                                       |
-| ------- | -------- | ------- | ------------------------------------------------- |
-| `q`     | yes      | -       | Search query, 1–512 chars, trimmed server-side.   |
-| `lang`  | no       | `en`    | BCP-47 language code, e.g. `en`, `en-US`, `de`.   |
-| `page`  | no       | `1`     | 1-based page number, 1–10.                        |
+| Name    | Required | Default       | Description                                                                                       |
+| ------- | -------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| `q`     | yes      | -             | Search query, 1–512 chars, trimmed and lowercased server-side.                                    |
+| `lang`  | no       | omitted       | BCP-47-like language tag (`en`, `en-US`, `de`) for results, or the literal `all` to search across all languages. When omitted, the backend sends no language filter. |
+| `page`  | no       | `1`           | 1-based page number, 1–10.                                                                        |
+
+Notes on `lang`:
+- The SCOUTS-AI plugin/MCP integrations default `lang=en` for ergonomics. When calling the
+  public HTTP endpoint directly, the **server's default is "no language filter"** — omit the
+  parameter entirely (`--data-urlencode "q=..."` only) to opt out. The response echoes the
+  effective `lang`, which may be `null` when the request omitted it.
+- `lang=all` is a special value: it explicitly tells the backend to search across all
+  languages and to use the full engine pool. Use it when the user is multilingual or
+  unknown-language and you do not want to restrict results.
+- Invalid values (wrong shape, not `all`) return `400` — do not retry, surface the error.
 
 Successful response is JSON of the shape:
 
@@ -68,6 +78,9 @@ Successful response is JSON of the shape:
 }
 ```
 
+When `lang` was omitted on the request, the response field `lang` is `null` (and the JSON
+serialization renders it as `"lang": null`, not `"lang": "en"`).
+
 ## How to call
 
 Use `curl` via `exec`. Let curl URL-encode the query with `--data-urlencode`;
@@ -81,20 +94,35 @@ umask 077
 tmpdir=$(mktemp -d -t scouts-ai.XXXXXX)
 trap 'rm -rf "$tmpdir"' EXIT
 status=$(curl -sS --get "https://scouts-ai.com/api/search" \
+  --max-time 15 \
   -D "$tmpdir/headers.txt" \
-  -w '%{http_code}' \
+  -w '%{http_code}\n' \
   -o "$tmpdir/body.json" \
-  --data-urlencode "q=OpenClaw plugin manifest reference")
+  --data-urlencode "q=OpenClaw plugin manifest reference") \
+  || { echo "curl failed before the request completed" >&2; exit 1; }
 ```
 
-If `status` is `2xx`, parse `$tmpdir/body.json`. If it is `429`, read
-`Retry-After` from `$tmpdir/headers.txt`. For other non-`2xx` responses,
-surface the upstream error — do not parse the body as search results.
+Status handling after the call:
+
+- If `status` is empty or `000` (curl could not reach the server, DNS/TCP/TLS error,
+  or the `--max-time` elapsed), treat it as upstream-unavailable: tell the user
+  SCOUTS-AI is temporarily unreachable, do not parse `$tmpdir/body.json` as results.
+- If `status` is `2xx`, parse `$tmpdir/body.json`. Treat the body as authoritative
+  only after the status check.
+- If `status` is `429`, read `Retry-After` from `$tmpdir/headers.txt`.
+- For any other non-`2xx` response, surface the upstream error and do not parse
+  the body as search results.
+
+Always pass `--max-time` so a hung TCP connection cannot block the agent. Treat
+a curl non-zero exit (DNS failure, TLS error, write error) as network failure —
+do not assume a body file contains a usable response.
 
 Omit the optional `lang` and `page` arguments when the defaults are fine; the
-API defaults to `lang=en` and `page=1`. Add `lang` only when the user is
-clearly asking in another language. Add `page=N` only when the first page is
-clearly insufficient and the user has not asked for breadth.
+public HTTP endpoint defaults to `page=1` and to no language filter. Add
+`page=N` only when the first page is clearly insufficient and the user has
+not asked for breadth. Add `lang=<tag>` only when the user is clearly asking
+in another language; add `lang=all` only when you explicitly want the backend
+to use the full engine pool.
 
 ## Behaviour rules
 
@@ -118,12 +146,15 @@ clearly insufficient and the user has not asked for breadth.
   value in seconds. If you see a 429, wait roughly that long before retrying;
   do not retry more than once per turn. Do not fire many parallel searches
   from the same turn.
-- **Upstream unavailable (HTTP 5xx or network error):** retry at most once
-  with a short delay, then tell the user SCOUTS-AI is temporarily
-  unavailable and stop. Do not silently fall back to guesses.
+- **Upstream unavailable (HTTP 5xx, empty/`000` status, or curl/network
+  error):** retry at most once with a short delay, then tell the user
+  SCOUTS-AI is temporarily unavailable and stop. Do not silently fall back
+  to guesses, and do not treat an empty `body.json` as a result set.
 - **Bad arguments (HTTP 4xx other than 429):** show the error message to the
   user, do not retry. Common causes: empty `q`, `q` longer than 512 chars,
-  malformed `lang`, `page` out of `1..10`.
+  malformed `lang` (anything not matching `[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*`
+  and not the literal `all`), `page` out of `1..10`, or `lang` left blank
+  (`?lang=`).
 - **Status check:** always inspect the HTTP status code from the curl `-w`
   output before parsing the body. Only treat the body as search results when
   the status is `2xx`; otherwise apply the 429 / 5xx / 4xx rules above.
