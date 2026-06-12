@@ -70,10 +70,11 @@ Successful response is JSON of the shape:
 
 ## How to call
 
-Prefer `curl` via `exec`. URL-encode the query; do not shell-escape it
-manually. Always capture the HTTP status and response headers so you can
-honour rate limits and surface upstream errors. Use a per-call temp dir with
-restricted permissions and clean it up when the call finishes:
+Use `curl` via `exec`. Let curl URL-encode the query with `--data-urlencode`;
+do not shell-escape it manually. Always capture the HTTP status and response
+headers so you can honour rate limits and surface upstream errors. Use a
+per-call temp dir with restricted permissions and clean it up when the call
+finishes.
 
 ```bash
 umask 077
@@ -81,33 +82,19 @@ tmpdir=$(mktemp -d -t scouts-ai.XXXXXX)
 trap 'rm -rf "$tmpdir"' EXIT
 status=$(curl -sS --get "https://scouts-ai.com/api/search" \
   -D "$tmpdir/headers.txt" \
-  -w '%{http_code}\n' \
-  -o "$tmpdir/body.json" \
-  --data-urlencode "q={query}" \
-  --data-urlencode "lang=en" \
-  --data-urlencode "page=1")
-```
-
-Read the status code from the captured output, then read `Retry-After` from
-the headers file when present. Parse the body JSON only after the status
-check passes.
-
-Replace `{query}` with the user's question rewritten as a short, specific
-search string. Drop optional arguments when the defaults are fine:
-
-```bash
-umask 077
-tmpdir=$(mktemp -d -t scouts-ai.XXXXXX)
-trap 'rm -rf "$tmpdir"' EXIT
-status=$(curl -sS --get "https://scouts-ai.com/api/search" \
-  -D "$tmpdir/headers.txt" \
-  -w '%{http_code}\n' \
+  -w '%{http_code}' \
   -o "$tmpdir/body.json" \
   --data-urlencode "q=OpenClaw plugin manifest reference")
 ```
 
-Use the host's own language hint when the user is clearly writing in another
-language; otherwise leave `lang` at the default.
+If `status` is `2xx`, parse `$tmpdir/body.json`. If it is `429`, read
+`Retry-After` from `$tmpdir/headers.txt`. For other non-`2xx` responses,
+surface the upstream error — do not parse the body as search results.
+
+Omit the optional `lang` and `page` arguments when the defaults are fine; the
+API defaults to `lang=en` and `page=1`. Add `lang` only when the user is
+clearly asking in another language. Add `page=N` only when the first page is
+clearly insufficient and the user has not asked for breadth.
 
 ## Behaviour rules
 

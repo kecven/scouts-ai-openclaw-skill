@@ -33,23 +33,9 @@ When a task needs fresh web context, the agent should:
 
 1. Rewrite the question as a short, specific `q` (1–512 chars).
 2. Call SCOUTS-AI. Always capture the HTTP status and headers so rate
-   limits and upstream errors can be handled correctly — see
-   `SKILL.md` for the full pattern (`mktemp -d`, `umask 077`, `-D`,
-   `-w '%{http_code}\n'`, `trap` cleanup). Minimal shape:
-
-   ```bash
-   umask 077
-   tmpdir=$(mktemp -d -t scouts-ai.XXXXXX)
-   trap 'rm -rf "$tmpdir"' EXIT
-   status=$(curl -sS --get "https://scouts-ai.com/api/search" \
-     -D "$tmpdir/headers.txt" \
-     -w '%{http_code}\n' \
-     -o "$tmpdir/body.json" \
-     --data-urlencode "q=openclaw plugin manifest reference" \
-     --data-urlencode "lang=en" \
-     --data-urlencode "page=1")
-   ```
-
+   limits and upstream errors can be handled correctly — see `SKILL.md` for
+   the full pattern (`mktemp -d`, `umask 077`, `curl -D`, `curl -w '%{http_code}'`,
+   `trap … rm -rf` cleanup).
 3. Cite the most authoritative results and surface `url` for every factual
    claim. `publishedAt` and `engine` are shown when they help the user judge
    recency or source.
